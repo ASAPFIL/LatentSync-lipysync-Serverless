@@ -25,7 +25,7 @@ LATENTSYNC_DIR = BASE_DIR / "LatentSync"
 CONFIG_PATH = LATENTSYNC_DIR / "configs" / "unet" / "stage2_512.yaml"
 SCHEDULER_DIR = LATENTSYNC_DIR / "configs"
 UNET_CKPT = BASE_DIR / "checkpoints" / "latentsync_unet.pt"
-WHISPER_TINY = BASE_DIR / "checkpoints" / "whisper" / "whisper" / "tiny.pt"
+WHISPER_TINY = BASE_DIR / "checkpoints" / "whisper" / "tiny.pt"
 WHISPER_SMALL = BASE_DIR / "checkpoints" / "whisper" / "small.pt"
 MASK_PATH = LATENTSYNC_DIR / "latentsync" / "utils" / "mask.png"
 
@@ -71,7 +71,8 @@ def load_pipe():
 
     # ---- VAE ----
     vae = AutoencoderKL.from_pretrained(
-        "stabilityai/sd-vae-ft-mse",
+        str(BASE_DIR / "checkpoints" / "vae"),
+        local_files_only=True,
         torch_dtype=DTYPE,
     ).to(DEVICE)
 

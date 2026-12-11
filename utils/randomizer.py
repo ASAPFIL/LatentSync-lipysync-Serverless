@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-from utils.ultralight_facedetector import UltraLightFaceDetecion
+from utils.ultralight_facedetector.models import UltraLightFaceDetecion
 
 
 class RandomizedVideoSampler:

@@ -1,80 +1,40 @@
-FROM nvidia/cuda:12.1.0-runtime-ubuntu22.04
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
 
-ENV DEBIAN_FRONTEND=noninteractive
-ENV PYTHONUNBUFFERED=1
-ENV PIP_NO_CACHE_DIR=1
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/LatentSync
 
-# System dependencies
-RUN apt-get update && apt-get install -y \
-    python3.10 \
-    python3-pip \
-    python3-dev \
-    build-essential \
-    git \
-    ffmpeg \
-    libgl1 \
-    ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-pip python3-dev build-essential \
+    ffmpeg libgl1 ca-certificates curl unzip \
     && rm -rf /var/lib/apt/lists/*
-
-# Make python3.10 default
-RUN ln -sf /usr/bin/python3.10 /usr/bin/python
 
 WORKDIR /app
 
-# Python tooling
-RUN python3 -m pip install --upgrade pip setuptools wheel
-
-
-RUN pip install \
-    torch==2.5.1 \
-    torchvision==0.20.1 \
-    --extra-index-url https://download.pytorch.org/whl/cu121
-
-# Install Python deps
 COPY requirements.txt .
+RUN python3 -m pip install --upgrade pip setuptools wheel \
+    && python3 -m pip install torch==2.5.1 torchvision==0.20.1 \
+        --index-url https://download.pytorch.org/whl/cu124 \
+    && python3 -m pip install -r requirements.txt tensorflow-cpu==2.16.1 \
+    && python3 -m pip check
 
-RUN pip install -r requirements.txt
+ARG LATENTSYNC_REVISION=a229c3948406bc2cf6eaf4873e662e70c6a04746
+RUN mkdir LatentSync \
+    && curl -fSL --retry 3 -o /tmp/latentsync.tar.gz \
+        "https://codeload.github.com/bytedance/LatentSync/tar.gz/${LATENTSYNC_REVISION}" \
+    && tar -xzf /tmp/latentsync.tar.gz -C LatentSync --strip-components=1 \
+    && rm /tmp/latentsync.tar.gz
 
-# HuggingFace CLI
-RUN pip install huggingface-hub
-RUN pip install tensorflow-cpu
+COPY pre_model.py .
+RUN python3 pre_model.py \
+    && mkdir -p checkpoints/auxiliary/models/buffalo_l \
+    && curl -fSL --retry 3 -o /tmp/buffalo_l.zip \
+        https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip \
+    && unzip -j /tmp/buffalo_l.zip '*det_10g.onnx' '*2d106det.onnx' \
+        -d checkpoints/auxiliary/models/buffalo_l \
+    && rm /tmp/buffalo_l.zip
 
-# Copy application code
-COPY . .
-#
-## clone latentsync
-#RUN git clone https://github.com/bytedance/LatentSync.git
-#
-#RUN apt-get update && apt-get install -y wget unzip
-#
-#RUN mkdir -p checkpoints/auxiliary/models/buffalo_l && \
-#    wget -O checkpoints/auxiliary/models/buffalo_l.zip \
-#      https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip && \
-#    unzip checkpoints/auxiliary/models/buffalo_l.zip -d checkpoints/auxiliary/models/buffalo_l && \
-#    rm checkpoints/auxiliary/models/buffalo_l.zip
-#
-#
-#WORKDIR /app/LatentSync
-#
-## Pre-download checkpoints
-#RUN mkdir -p /app/LatentSync/checkpoints/whisper
-#
-#RUN huggingface-cli download ByteDance/LatentSync-1.6 \
-#    latentsync_unet.pt \
-#    --local-dir /app/checkpoints \
-#    --local-dir-use-symlinks False
-#
-#RUN huggingface-cli download ByteDance/LatentSync-1.6 \
-#    whisper/tiny.pt \
-#    --local-dir /app/checkpoints/whisper \
-#    --local-dir-use-symlinks False
-#
-## Pre-download VAE
-#WORKDIR /app
-
-RUN python3 pre_model.py
-
-ENV PYTHONPATH="/app/LatentSync:${PYTHONPATH}"
-
-# Runtime command
+COPY app.py .
+COPY utils/ utils/
 CMD ["python3", "app.py"]

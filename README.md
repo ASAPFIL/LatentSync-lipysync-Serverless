@@ -30,10 +30,25 @@ This system was ran and tested on **Nvidia RTX 3090 and A40** and consumed **~19
 
 ---
 
-## 🔧 Environment Levels (Required)
+## RunPod base64 input
+
+Send a JSON request to `/run` with raw base64 strings for the MP4 video and WAV audio.
+Poll `/status/<job-id>` and decode `output.video` to save the generated MP4.
+This input uses the supplied video frames directly and requires no S3 configuration.
+
+```json
+{
+  "input": {
+    "video": "<base64_video>",
+    "audio": "<base64_audio>"
+  }
+}
+```
+
+## 🔧 Environment Levels for path-based input
 
 > **Important:**
-> The `level` field is **mandatory** for all runs.
+> Use `level` to select the environment when sending file paths.
 
 ### 🖥️ Local (Development / Debugging)
 

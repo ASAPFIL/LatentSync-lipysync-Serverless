@@ -1,3 +1,5 @@
+import base64
+import binascii
 import runpod
 import uuid
 import os
@@ -35,11 +37,45 @@ io_pool = ThreadPoolExecutor(max_workers=3)
 # Handler
 # -------------------------
 
+def write_base64_media(payload, field, path):
+    value = payload.get(field)
+    message = f"'{field}' must be non-empty base64"
+    if not isinstance(value, str) or not value:
+        raise ValueError(message)
+    try:
+        data = base64.b64decode(value, validate=True)
+    except (ValueError, binascii.Error) as error:
+        raise ValueError(message) from error
+    if not data:
+        raise ValueError(message)
+    path.write_bytes(data)
+
+
 def handler(event):
     workdir = None
 
     try:
         payload = event["input"]
+        if "inp_meta" not in payload and ("video" in payload or "audio" in payload):
+            workdir = Path("/tmp") / str(uuid.uuid4())
+            workdir.mkdir(parents=True, exist_ok=True)
+            video_path = workdir / "input.mp4"
+            audio_path = workdir / "input.wav"
+            output_path = workdir / "output.mp4"
+            write_base64_media(payload, "video", video_path)
+            write_base64_media(payload, "audio", audio_path)
+            generate_lipsync(
+                video_path=str(video_path),
+                audio_path=str(audio_path),
+                output_path=str(output_path),
+                temp_dir=str(workdir / "temp"),
+                seed=SEED,
+            )
+            return {
+                "status": "success",
+                "video": base64.b64encode(output_path.read_bytes()).decode("ascii"),
+            }
+
         inp_meta_list = payload["inp_meta"]
         level = payload.get("level")
 
