@@ -13,10 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN python3 -m pip install --upgrade pip setuptools wheel \
-    && python3 -m pip install torch==2.5.1 torchvision==0.20.1 \
-        --index-url https://download.pytorch.org/whl/cu124 \
-    && python3 -m pip install -r requirements.txt tensorflow-cpu==2.16.1 \
+RUN python3 -m pip install uv==0.12.10 \
+    && uv pip install --system --no-cache \
+        --extra-index-url https://download.pytorch.org/whl/cu124 \
+        --index-strategy unsafe-best-match \
+        torch==2.5.1+cu124 torchvision==0.20.1+cu124 \
+        tensorflow-cpu==2.16.1 -r requirements.txt \
     && python3 -m pip check
 
 ARG LATENTSYNC_REVISION=a229c3948406bc2cf6eaf4873e662e70c6a04746
