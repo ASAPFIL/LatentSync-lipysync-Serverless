@@ -4,6 +4,7 @@ import runpod
 import uuid
 import os
 import logging
+import math
 import shutil
 import torch
 from pathlib import Path
@@ -11,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from utils.s3 import download_file, upload_file
 from utils.utllity import load_environment, classify_env, get_audio_duration
-from utils.video import load_pipe, generate_lipsync
+from utils.video import DEFAULT_GUIDANCE_SCALE, DEFAULT_INFERENCE_STEPS, generate_lipsync, load_pipe
 from utils.caption_burn import burn_captions_with_audio_gpu
 from utils.randomizer import RandomizedVideoSampler
 
@@ -56,6 +57,17 @@ def handler(event):
 
     try:
         payload = event["input"]
+        inference_steps = payload.get("inference_steps", DEFAULT_INFERENCE_STEPS)
+        guidance_scale = payload.get("guidance_scale", DEFAULT_GUIDANCE_SCALE)
+        if type(inference_steps) is not int or inference_steps < 1:
+            raise ValueError("'inference_steps' must be a positive integer")
+        if (
+            type(guidance_scale) not in (int, float)
+            or not math.isfinite(guidance_scale)
+            or guidance_scale < 0
+        ):
+            raise ValueError("'guidance_scale' must be a finite non-negative number")
+
         if "inp_meta" not in payload and ("video" in payload or "audio" in payload):
             workdir = Path("/tmp") / str(uuid.uuid4())
             workdir.mkdir(parents=True, exist_ok=True)
@@ -70,6 +82,8 @@ def handler(event):
                 output_path=str(output_path),
                 temp_dir=str(workdir / "temp"),
                 seed=SEED,
+                inference_steps=inference_steps,
+                guidance_scale=guidance_scale,
             )
             return {
                 "status": "success",
@@ -166,6 +180,8 @@ def handler(event):
                     output_path=str(lipsync_out),
                     temp_dir=str(temp_dir),
                     seed=SEED,
+                    inference_steps=inference_steps,
+                    guidance_scale=guidance_scale,
                 )
 
                 # ---- Caption burn (GPU, optional) ----

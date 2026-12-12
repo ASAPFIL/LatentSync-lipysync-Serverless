@@ -15,6 +15,8 @@ PIPE = None
 CONFIG = None
 DTYPE = None
 DEVICE = "cuda"
+DEFAULT_INFERENCE_STEPS = 40
+DEFAULT_GUIDANCE_SCALE = 2.0
 
 # ---------------------------
 # Resolve paths robustly
@@ -115,6 +117,9 @@ def generate_lipsync(
     output_path: str,
     temp_dir: str,
     seed: int = 1247,
+    *,
+    inference_steps: int = DEFAULT_INFERENCE_STEPS,
+    guidance_scale: float = DEFAULT_GUIDANCE_SCALE,
 ):
     pipe = load_pipe()
 
@@ -126,8 +131,8 @@ def generate_lipsync(
         "audio_path": audio_path,
         "video_out_path": output_path,
         "num_frames": CONFIG.data.num_frames,
-        "num_inference_steps": 20,
-        "guidance_scale": 1.5,
+        "num_inference_steps": inference_steps,
+        "guidance_scale": guidance_scale,
         "weight_dtype": DTYPE,
         "width": CONFIG.data.resolution,
         "height": CONFIG.data.resolution,
@@ -138,16 +143,4 @@ def generate_lipsync(
     print("🚀 Pipeline arguments:")
     pprint.pprint(payload)
 
-    pipe(
-        video_path=video_path,
-        audio_path=audio_path,
-        video_out_path=output_path,
-        num_frames=CONFIG.data.num_frames,
-        num_inference_steps=20,
-        guidance_scale=1.5,
-        weight_dtype=DTYPE,
-        width=CONFIG.data.resolution,
-        height=CONFIG.data.resolution,
-        mask_image_path=CONFIG.data.mask_image_path,
-        temp_dir=temp_dir,
-    )
+    pipe(**payload)
